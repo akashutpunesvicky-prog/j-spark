@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Battery AI Prediction Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #38bdf8;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 1rem;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+        }
+
+        .card-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .card-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-sub {
+            font-size: 0.875rem;
+            color: var(--accent);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: #334155;
+            border-radius: 4px;
+            margin-top: 1rem;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.5s ease;
+        }
+
+        .warning-box {
+            grid-column: 1 / -1;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            font-weight: 600;
+            display: none;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border: 1px solid #334155;
+            height: 300px;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #334155;
+        }
+
+        .data-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>EV Battery AI Monitor</h1>
+        <div class="status-badge" id="sim-status">Simulation Running</div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div id="warning-msg" class="warning-box"></div>
+
+        <div class="card">
+            <span class="card-label">State of Charge (SOC)</span>
+            <div class="card-value" id="soc-val">--%</div>
+            <div class="card-sub" id="pred-soc">AI Pred: --%</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="soc-bar" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <span class="card-label">State of Health (SOH)</span>
+            <div class="card-value" id="soh-val">--%</div>
+            <div class="card-sub" id="pred-soh">AI Health Pred: --%</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="soh-bar" style="width: 0%; background: var(--success)"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <span class="card-label">Remaining Useful Life (RUL)</span>
+            <div class="card-value" id="rul-val">-- Mo</div>
+            <div class="card-sub" id="cycles">Cycles: 0</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <span class="card-label">Telemetry Details</span>
+            <div class="data-row">
+                <span>Voltage</span>
+                <span id="v-val" style="font-weight: 600">-- V</span>
+            </div>
+            <div class="data-row">
+                <span>Current</span>
+                <span id="i-val" style="font-weight: 600">-- A</span>
+            </div>
+            <div class="data-row">
+                <span>Temperature</span>
+                <span id="t-val" style="font-weight: 600">-- °C</span>
+            </div>
+            <div class="data-row">
+                <span>Last Scan</span>
+                <span id="time-val" style="color: var(--text-muted)">--</span>
+            </div>
+        </div>
+        
+        <div class="card" style="grid-column: span 2">
+            <span class="card-label">AI Insights</span>
+            <p id="insight-text" style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.5;">
+                Analyzing historical patterns... Battery behavior within normal operating parameters.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/data');
+                const data = await response.json();
+
+                if (!data.timestamp) return;
+
+                document.getElementById('soc-val').innerText = `${data.soc}%`;
+                document.getElementById('soc-bar').style.width = `${data.soc}%`;
+                document.getElementById('pred-soc').innerText = `AI Pred: ${data.pred_soc}%`;
+
+                document.getElementById('soh-val').innerText = `${data.soh}%`;
+                document.getElementById('soh-bar').style.width = `${data.soh}%`;
+                document.getElementById('pred-soh').innerText = `AI Health Pred: ${data.pred_soh}%`;
+
+                document.getElementById('rul-val').innerText = `${data.rul} Mo`;
+                document.getElementById('cycles').innerText = `Cycles: ${data.cycles}`;
+
+                document.getElementById('v-val').innerText = `${data.voltage} V`;
+                document.getElementById('i-val').innerText = `${data.current} A`;
+                document.getElementById('t-val').innerText = `${data.temperature} °C`;
+                document.getElementById('time-val').innerText = data.timestamp;
+
+                const warningBox = document.getElementById('warning-msg');
+                if (data.warning) {
+                    warningBox.innerText = data.warning;
+                    warningBox.style.display = 'block';
+                } else {
+                    warningBox.style.display = 'none';
+                }
+
+                // AI Insight Simulation
+                const insight = document.getElementById('insight-text');
+                if (data.soc < 20) insight.innerText = "Low energy detected. AI recommends immediate charging to prevent deep discharge degradation.";
+                else if (data.temperature > 40) insight.innerText = "Elevated temperature detected. AI predicting potential SOH reduction if thermal stress continues.";
+                else insight.innerText = "Battery operating efficiently. Predictive maintenance scheduled for 6 months based on current degredation slope.";
+
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('sim-status').innerText = 'Connection Lost';
+                document.getElementById('sim-status').style.color = 'var(--danger)';
+            }
+        }
+
+        setInterval(updateDashboard, 1000);
+        updateDashboard();
+    </script>
+</body>
+</html>
